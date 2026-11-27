@@ -26,3 +26,4 @@
 - [ ] Review authorization for administrative order operations; role-based authorization was not evident in the inspected controller.
 - [ ] Connect any future outbound HTTP integrations through `IHttpClientFactory.CreateClient("CorrelatedClient")` to use the configured correlation handler and standard W3C trace propagation. No outbound HTTP integrations or distributed trace exporter/backend are currently configured; the OpenTelemetry exporter in place exports metrics.
 - [ ] Configure a Grafana Prometheus data source/dashboard and secure the default Grafana credentials before exposing the observability stack beyond local development.
+

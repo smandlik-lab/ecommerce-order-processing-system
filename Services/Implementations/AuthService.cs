@@ -171,7 +171,7 @@ namespace EcommerceOrderProcessing.Services.Implementations
                 issuer: _config["Jwt:Issuer"],      // Token issuer (who created it) - iss claim
                 audience: _config["Jwt:Audience"],  // Token audience (intended recipient) - aud claim
                 claims: claims,                      // PAYLOAD: User claims/data
-                expires: DateTime.Now.AddDays(7),   // Expiration time (exp claim) - token valid for 7 days
+                expires: DateTime.Now.AddDays(1),   // Expiration time (exp claim) - token valid for 7 days
                 signingCredentials: creds           // SIGNATURE: Signing key and algorithm
             );
 
