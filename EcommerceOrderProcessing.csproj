@@ -7,7 +7,12 @@
     <UserSecretsId>669f83e9-1d20-4ba9-b8e0-b58c79e69297</UserSecretsId>
     <DockerDefaultTargetOS>Linux</DockerDefaultTargetOS>
     <DockerfileContext>.</DockerfileContext>
+    <DefaultItemExcludes>$(DefaultItemExcludes);EcommerceOrderProcessing.Tests/**</DefaultItemExcludes>
   </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="EcommerceOrderProcessing.Tests\EcommerceOrderProcessing.Tests.csproj" />
+  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="AWSSDK.Extensions.NETCore.Setup" Version="4.0.102.4" />
@@ -25,7 +30,12 @@
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
     <PackageReference Include="Microsoft.VisualStudio.Azure.Containers.Tools.Targets" Version="1.24.2-preview.1" />
-	  
+  <PackageReference Include="OpenTelemetry.Exporter.Prometheus.AspNetCore" Version="1.20.1-beta.1" />
+  <PackageReference Include="OpenTelemetry.Extensions.Hosting" Version="1.20.1" />
+  <PackageReference Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.20.0" />
+	<PackageReference Include="OpenTelemetry.Instrumentation.Http" Version="1.20.0" />
+	<PackageReference Include="OpenTelemetry.Instrumentation.Runtime" Version="1.20.0" />
+
 	<!-- Swashbuckle packages for Swagger/OpenAPI support -->
 	<PackageReference Include="Swashbuckle.AspNetCore" Version="6.10.0" />
 	<PackageReference Include="Microsoft.OpenApi" Version="1.6.22" />

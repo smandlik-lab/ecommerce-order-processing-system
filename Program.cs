@@ -5,12 +5,14 @@ using EcommerceOrderProcessing.Repositories.Interfaces;
 using EcommerceOrderProcessing.Services.BackgroundServices;
 using EcommerceOrderProcessing.Services.Implementations;
 using EcommerceOrderProcessing.Services.Interfaces;
+using EcommerceOrderProcessing.Middleware;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 using System.Text;
+using OpenTelemetry.Metrics;
 
 // Swagger removed to avoid ReflectionTypeLoadException caused by incompatible Swashbuckle packages
 
@@ -56,6 +58,28 @@ builder.Services.AddSwaggerGen(c =>
     });
 });
 
+// Required to access HttpContext inside background services or DelegatingHandlers
+builder.Services.AddHttpContextAccessor();
+
+// 1. Define a specific CORS policy name
+var MyAllowSpecificOrigins = "_myAllowSpecificOrigins";
+
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy(name: MyAllowSpecificOrigins,
+        policy =>
+        {
+            // SPECIFY your trusted frontend/gateway origins here (avoid AllowAnyOrigin in production)
+            policy.WithOrigins("http://localhost:3000", 
+                               "https://your-frontend-app.com")
+                  .AllowAnyHeader()
+                  .AllowAnyMethod();
+                  
+            // Note: If your app uses authentication cookies/tokens with credentials, 
+            // you must also chain .AllowCredentials() (and cannot use AllowAnyOrigin()).
+        });
+});
+
 builder.Services.AddControllers();
 builder.Services.AddDbContext<AppDbContext>(options =>
                 options.UseSqlServer(
@@ -66,6 +90,7 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 builder.Services.AddScoped<IOrderRepository, OrderRepository>();
 builder.Services.AddScoped<IUserRepository, UserRepository>();
 // Register services
+//builder.Services.add
 
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
@@ -120,6 +145,18 @@ builder.Services.AddScoped<IOrderQueueService, OrderQueueService>();
 // Register Consumer Background Worker
 builder.Services.AddHostedService<OrderQueueConsumerService>();
 
+// Register the HTTP client delegating handler for Unique Correlation ID propagation across services
+builder.Services.AddTransient<CorrelationIdDelegatingHandler>();
+builder.Services.AddHttpClient("CorrelatedClient")
+    .AddHttpMessageHandler<CorrelationIdDelegatingHandler>();
+
+// Add OpenTelemetry Metrics independently
+builder.Services.AddOpenTelemetry()
+    .WithMetrics(metrics => metrics
+        .AddAspNetCoreInstrumentation() // // Tracks incoming HTTP request counts and durations
+        .AddHttpClientInstrumentation() // Tracks outgoing HTTP client requests
+        .AddRuntimeInstrumentation()    // Tracks .NET runtime metrics (Memory, GC, ThreadPool)
+        .AddPrometheusExporter());      // Exposes metrics for Prometheus/Grafana
 
 var app = builder.Build();
 
@@ -138,12 +175,19 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+app.UseMiddleware<CorrelationIdMiddleware>();
 app.UseRouting();
+
+// 2. USE CORS Middleware here (Must be before UseAuthorization and MapControllers)
+app.UseCors(MyAllowSpecificOrigins);
 
 // Authentication & Authorization must come AFTER Swagger middleware and Routing
 app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+
+// Map the Prometheus scraping endpoint so Prometheus can read your metrics at /metrics
+app.MapPrometheusScrapingEndpoint();
 
 app.Run();

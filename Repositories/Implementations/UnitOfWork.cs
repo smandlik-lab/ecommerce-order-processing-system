@@ -6,14 +6,19 @@ namespace EcommerceOrderProcessing.Repositories.Implementations
     public class UnitOfWork : IUnitOfWork
     {
         private readonly AppDbContext _context;
-        private IOrderRepository? _orders;
 
-        public UnitOfWork(AppDbContext context)
+
+        public IUserRepository Users { get; }
+        public IOrderRepository Orders { get; }
+
+        public UnitOfWork(AppDbContext context,
+            IUserRepository userRepository,
+            IOrderRepository orderRepository)
         {
             _context = context;
-        }
-
-        public IOrderRepository Orders => _orders ??= new OrderRepository(_context);
+            Users = userRepository;
+            Orders = orderRepository;
+        }        
 
         public async Task<int> SaveChangesAsync()
         {
