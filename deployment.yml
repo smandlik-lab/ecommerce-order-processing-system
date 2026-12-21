@@ -1,0 +1,106 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ecommerce
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ecommerce-order-api-config
+  namespace: ecommerce
+data:
+  ASPNETCORE_URLS: "http://+:8080"
+  Jwt__Issuer: "EcommerceOrderProcessing"
+  Jwt__Audience: "EcommerceOrderProcessingUsers"
+  AWS__Region: "ap-southeast-2"
+  AWSQueueSettings__OrderQueueUrl: "https://sqs.ap-southeast-2.amazonaws.com/103714492750/order-processing-queue"
+---
+# Bind this service account to an AWS IAM role using the workload identity
+# mechanism for your Kubernetes platform. The role needs SQS access to the queue above.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: ecommerce-order-api
+  namespace: ecommerce
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ecommerce-order-api
+  namespace: ecommerce
+  labels:
+    app: ecommerce-order-api
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ecommerce-order-api
+  template:
+    metadata:
+      labels:
+        app: ecommerce-order-api
+    spec:
+      serviceAccountName: ecommerce-order-api
+      containers:
+        - name: ecommerce-order-api
+          # Replace with the image built from this repository's Dockerfile and pushed to a registry.
+          image: ghcr.io/your-org/ecommerce-order-processing:1.0.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          envFrom:
+            - configMapRef:
+                name: ecommerce-order-api-config
+          env:
+            - name: ConnectionStrings__DefaultConnection
+              valueFrom:
+                secretKeyRef:
+                  name: ecommerce-order-api-secrets
+                  key: ConnectionStrings__DefaultConnection
+            - name: Jwt__Key
+              valueFrom:
+                secretKeyRef:
+                  name: ecommerce-order-api-secrets
+                  key: Jwt__Key
+          startupProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 10
+            failureThreshold: 30
+          readinessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ecommerce-order-api
+  namespace: ecommerce
+spec:
+  type: ClusterIP
+  selector:
+    app: ecommerce-order-api
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+      protocol: TCP

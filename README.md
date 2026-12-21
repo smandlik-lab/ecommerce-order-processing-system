@@ -167,6 +167,17 @@ dotnet ef database update
 dotnet run
 ```
 
+## Kubernetes Deployment
+
+`deployment.yml` defines the `ecommerce` namespace, API Deployment, internal ClusterIP Service, runtime configuration, and a service account. Before applying it:
+
+1. Build the image with `docker build -t <your-registry>/ecommerce-order-processing:<tag> .`, push it to a registry accessible by the cluster, then replace the sample image in `deployment.yml`.
+2. Create the required Kubernetes Secret `ecommerce-order-api-secrets` in namespace `ecommerce` with `ConnectionStrings__DefaultConnection` (a connection string for a SQL Server reachable from the cluster) and `Jwt__Key` (a strong signing key). Do not commit secret values.
+3. Configure the `ecommerce-order-api` service account with the platform's AWS workload identity and grant it access to the configured SQS queue. The API's SQS consumer runs in the same pod as the HTTP API.
+4. Apply the manifest with `kubectl apply -f deployment.yml`. The Service is cluster-internal; configure your cluster's ingress or load balancer separately if external access is needed.
+
+The manifest uses TCP probes because the API does not currently expose a dedicated health-check route. Replace the example frontend origin in `Program.cs`'s CORS allow-list with the trusted deployed frontend origin when needed.
+
 ## DB migration commands
 Add-Migration InitialCreate
 Update-Database
